@@ -30,7 +30,9 @@ npm i --save @kne/fastify-group
 |------|--------|------|
 | `name` | `'group'` | 命名空间，挂载为 `fastify.group` |
 | `dbTableNamePrefix` | `'t_'` | 表名前缀，默认表名为 `t_group_tag` |
-| `prefix` | — | 路由前缀，如 `/group` |
+| `prefix` | — | 路由前缀，如 `/group`（`registerHttp: false` 时可省略） |
+| `registerHttp` | `true` | 是否向 Fastify 注册 HTTP 路由；`false` 时只挂 `models` / `services`，不进 OpenAPI / MCP |
+| `mcpDeny` | `false` | 为 `true` 时给本包全部 HTTP schema 打上 `'x-mcp-deny': true`；默认不 deny |
 | `getAuthenticate` | `() => []` | 按 `read` / `write` / `delete` / `admin` 返回 `onRequest` 钩子 |
 | `tenant` | `null` | 传入 `fastify.tenant` 开启租户隔离；不传则全局数据 |
 
@@ -60,6 +62,25 @@ await fastify.register(require('@kne/fastify-group'), {
 ```
 
 开启后，Controller 会从 `request.tenantUserInfo.tenantId` 写入业务入参；鉴权需由宿主通过 `getAuthenticate` 挂上 `tenantUser`。
+
+#### 只用地层、不注册 HTTP（例如被 file-manager 内嵌）
+
+```js
+await fastify.register(require('@kne/fastify-group'), {
+  name: 'file-manager-folder',
+  registerHttp: false // 仅 models/services，不出现 /folder-group/* 路由
+});
+```
+
+#### 注册 HTTP 但禁止进入 MCP catalog
+
+```js
+await fastify.register(require('@kne/fastify-group'), {
+  prefix: '/group',
+  mcpDeny: true,
+  getAuthenticate: action => [/* ... */]
+});
+```
 
 ### 数据迁移
 

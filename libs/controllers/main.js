@@ -26,13 +26,16 @@ module.exports = fp(async (fastify, options) => {
       return data;
     }, {});
 
+  // options.mcpDeny === true 时内联 'x-mcp-deny'（默认关闭，不抽 helper）
+  const routeSchema = schema => (options.mcpDeny === true ? Object.assign({}, schema, { 'x-mcp-deny': true }) : schema);
+
   const registerRoutes = (routePrefix, getAuth, tags) => {
     const TENANT_HINT = '开启租户隔离时只操作当前租户（tenantUser 上下文中的租户，没有时取参数 tenantId）的数据';
     fastify.get(
       `${routePrefix}/list`,
       {
         onRequest: getAuth('read'),
-        schema: {
+        schema: routeSchema({
           tags,
           summary: '获取列表',
           description: `按类型分页查询标签（不分层级），按创建时间倒序；未传 type 时报错。${TENANT_HINT}`,
@@ -67,7 +70,7 @@ module.exports = fp(async (fastify, options) => {
             }
           },
           response: success('标签分页列表', pageResult('标签', tag))
-        }
+        })
       },
       async request => {
         return services.list(withTenantPayload(request.query, request));
@@ -78,7 +81,7 @@ module.exports = fp(async (fastify, options) => {
       `${routePrefix}/group-list`,
       {
         onRequest: getAuth('read'),
-        schema: {
+        schema: routeSchema({
           tags,
           summary: '获取type的所有数据（树形或列表）',
           description: `返回该类型下的全部标签，默认组装成树（根节点为 parentId 为空的节点）；未传 type 时报错。${TENANT_HINT}`,
@@ -92,7 +95,7 @@ module.exports = fp(async (fastify, options) => {
             }
           },
           response: success('标签列表：tree 时为根节点数组（子节点在 children 中），list 时为平铺数组', { type: 'array', items: treeTag })
-        }
+        })
       },
       async request => {
         return services.groupList(withTenantPayload(request.query, request));
@@ -103,7 +106,7 @@ module.exports = fp(async (fastify, options) => {
       `${routePrefix}/detail`,
       {
         onRequest: getAuth('read'),
-        schema: {
+        schema: routeSchema({
           tags,
           summary: '获取单条数据',
           description: `优先按 id 查询；没有 id 或未找到时，按 code + type + language（三者都传）查询。找不到返回 null。${TENANT_HINT}`,
@@ -131,7 +134,7 @@ module.exports = fp(async (fastify, options) => {
             }
           },
           response: success('标签详情，找不到时为 null', tag)
-        }
+        })
       },
       async request => {
         return services.detail(withTenantPayload(request.query, request));
@@ -142,7 +145,7 @@ module.exports = fp(async (fastify, options) => {
       `${routePrefix}/save`,
       {
         onRequest: getAuth('write'),
-        schema: {
+        schema: routeSchema({
           tags,
           summary: '保存一条数据',
           description: `传 id 时修改该标签（编码不可修改）；不传 id 时按 code + type + language 查找已有标签，找到则修改，否则新建（code 不传自动生成）。父级不能是自身或子孙节点。只保存下列声明的字段，其它字段（如 createdAt、deletedAt）会被忽略。${TENANT_HINT}`,
@@ -170,7 +173,7 @@ module.exports = fp(async (fastify, options) => {
             required: ['type', 'name']
           },
           response: success('保存后的标签', tag)
-        }
+        })
       },
       async request => {
         return services.save(withTenantPayload(pickSaveFields(request.body), request));
@@ -181,7 +184,7 @@ module.exports = fp(async (fastify, options) => {
       `${routePrefix}/remove`,
       {
         onRequest: getAuth('delete'),
-        schema: {
+        schema: routeSchema({
           tags,
           summary: '删除一条数据',
           description: `按 id，或 code + type + language 定位标签后删除（软删除，子节点不会一起删除）；标签不存在时报错。${TENANT_HINT}`,
@@ -199,7 +202,7 @@ module.exports = fp(async (fastify, options) => {
             }
           },
           response: empty('删除成功')
-        }
+        })
       },
       async request => {
         await services.remove(withTenantPayload(request.body, request));
